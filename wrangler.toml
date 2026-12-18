@@ -1,0 +1,9 @@
+name = "pilk"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pilk"
+# Replace with the ID printed by: wrangler d1 create pilk
+database_id = "f16bee5a-af4d-41ad-ab40-dd9ca5c23f5d"

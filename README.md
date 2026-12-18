@@ -12,7 +12,8 @@ Pilk/
 ├── wrangler.toml                  Worker config: entry point, static files, D1 binding
 ├── schema.sql                     Full schema for a NEW database
 ├── migrations/
-│   └── 0003_accounts.sql          Adds accounts to an EXISTING database
+│   ├── 0003_accounts.sql          Adds accounts to an EXISTING database
+│   └── 0004_brand.sql             Adds powder brand to reviews
 ├── public/index.html              Dashboard, reviews, sign-in, admin panel
 └── src/worker.js                  API: reviews, accounts, admin
 ```
@@ -89,4 +90,5 @@ Open `http://localhost:8787/?admin=testadmin`. Local mode uses a separate local 
 * `RATE_LIMIT_COUNT`, `RATE_LIMIT_MINUTES`: posting rate limit.
 * `LOGIN_FAIL_LIMIT`, `LOGIN_FAIL_MINUTES`: sign-in lockout.
 * `INVITE_DAYS`, `SESSION_DAYS`, `PASSWORD_MIN`: code expiry, sign-in length, password length.
+* Brand is required on new reviews. Rankings combine brands: a combo is a whey type plus a mixer. Each review shows its brand, and the list can be filtered by brand. Reviews from before brands were added show "Unknown brand".
 * A combo is a whey type plus a mixer, matched case insensitive, shown with the first-submitted spelling.

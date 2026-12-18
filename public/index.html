@@ -114,6 +114,7 @@
   }
   .card .head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
   .card .combo { font: 700 16px var(--sans); }
+  .card .brand { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
   .card .combo .plus { color: var(--text-secondary); font-weight: 400; }
   .card .meta { font-size: 12px; color: var(--text-secondary); }
   .score {
@@ -257,7 +258,8 @@
   <section>
     <div class="filters">
       <h2>Reviews</h2>
-      <input type="search" id="fSearch" placeholder="Search whey, mixer, notes, name" aria-label="Search reviews">
+      <input type="search" id="fSearch" placeholder="Search brand, whey, mixer, notes, name" aria-label="Search reviews">
+      <select id="fBrand" aria-label="Filter by brand"><option value="">All brands</option></select>
       <select id="fWhey" aria-label="Filter by whey type"><option value="">All whey types</option></select>
       <select id="fCategory" aria-label="Filter by category"><option value="">All categories</option></select>
       <select id="fSort" aria-label="Sort reviews">
@@ -276,17 +278,23 @@
     <h2>Review a whey combo</h2>
     <p class="posting">Posting as <b id="postingAs"></b></p>
     <div class="row2">
+      <label class="f">Brand
+        <input name="brand" maxlength="40" required placeholder="Brand name" list="brandList">
+      </label>
       <label class="f">Whey type
         <input name="whey" maxlength="40" required placeholder="Vanilla" list="wheyList">
       </label>
+    </div>
+    <datalist id="brandList"></datalist>
+    <datalist id="wheyList"></datalist>
+    <div class="row2">
       <label class="f">Mixer
         <input name="mixer" maxlength="60" required placeholder="Diet Coke" list="mixerList">
       </label>
+      <label class="f">Category
+        <select name="category" required id="formCategory"></select>
+      </label>
     </div>
-    <datalist id="wheyList"></datalist>
-    <label class="f">Category
-      <select name="category" required id="formCategory"></select>
-    </label>
     <datalist id="mixerList"></datalist>
     <label class="f">Extras <span class="opt">(optional)</span>
       <input name="extras" maxlength="80" placeholder="ice, cinnamon">
@@ -389,6 +397,8 @@
   }
   const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
   const wheyOf = (r) => r.whey || "Vanilla";
+  const brandOf = (r) => r.brand || "Unknown brand";
+  const brandKeyOf = (r) => (r.brand_key || (r.brand || "").toLowerCase()) || "_unknown";
   const comboLabel = (whey, mixer) => `${whey} whey + ${mixer}`;
 
   function groupByMixer(reviews) {
@@ -525,11 +535,13 @@
     const q = $("fSearch").value.trim().toLowerCase();
     const cat = $("fCategory").value;
     const whey = $("fWhey").value;
+    const brand = $("fBrand").value;
     const sort = $("fSort").value;
     let list = state.reviews.filter((r) =>
       (!cat || r.category === cat) &&
       (!whey || wheyOf(r).toLowerCase() === whey) &&
-      (!q || [wheyOf(r), r.mixer, r.notes, r.reviewer, r.extras].join(" ").toLowerCase().includes(q))
+      (!brand || brandKeyOf(r) === brand) &&
+      (!q || [brandOf(r), wheyOf(r), r.mixer, r.notes, r.reviewer, r.extras].join(" ").toLowerCase().includes(q))
     );
     if (sort === "high") list = list.slice().sort((a, b) => b.overall - a.overall || b.created_at.localeCompare(a.created_at));
     else if (sort === "low") list = list.slice().sort((a, b) => a.overall - b.overall || b.created_at.localeCompare(a.created_at));
@@ -545,7 +557,7 @@
       if (r.extras) metaBits.push("with " + r.extras);
       const card = el("article", { class: "card" },
         el("div", { class: "head" },
-          el("div", {}, combo, el("div", { class: "meta", text: metaBits.join(" · ") })),
+          el("div", {}, el("div", { class: "brand", text: brandOf(r) }), combo, el("div", { class: "meta", text: metaBits.join(" · ") })),
           el("div", { class: "score", "aria-label": `Overall ${r.overall} out of 10` }, document.createTextNode(String(r.overall)), el("small", { text: "/10" }))
         ),
         el("div", { class: "subs" }, meter("Taste", r.taste), meter("Texture", r.texture), meter("Mix", r.mixability)),
@@ -569,8 +581,9 @@
     renderBoard(groups);
     renderCards();
     const dl = $("mixerList"); dl.textContent = "";
-    const mixers = new Map(), wheys = new Map();
+    const mixers = new Map(), wheys = new Map(), brands = new Map();
     for (const r of state.reviews.slice().reverse()) {
+      if (!brands.has(brandKeyOf(r))) brands.set(brandKeyOf(r), brandOf(r));
       if (!mixers.has(r.mixer.toLowerCase())) mixers.set(r.mixer.toLowerCase(), r.mixer);
       if (!wheys.has(wheyOf(r).toLowerCase())) wheys.set(wheyOf(r).toLowerCase(), wheyOf(r));
     }
@@ -579,6 +592,12 @@
     const allWhey = new Map(wheys);
     for (const w of state.wheyTypes) if (!allWhey.has(w.toLowerCase())) allWhey.set(w.toLowerCase(), w);
     for (const w of allWhey.values()) wl.append(el("option", { value: w }));
+    const bl = $("brandList"); bl.textContent = "";
+    for (const [k, b] of brands) if (k !== "_unknown") bl.append(el("option", { value: b }));
+    const fb = $("fBrand"), currentBrand = fb.value;
+    fb.length = 1;
+    for (const [k, b] of [...brands.entries()].sort((x, y) => x[1].localeCompare(y[1]))) fb.append(el("option", { value: k, text: b }));
+    fb.value = brands.has(currentBrand) ? currentBrand : "";
     const fw = $("fWhey"), current = fw.value;
     fw.length = 1;
     for (const [k, w] of [...wheys.entries()].sort((a, b) => a[1].localeCompare(b[1]))) fw.append(el("option", { value: k, text: w }));
@@ -755,7 +774,7 @@
     payload.again = form.again.checked;
     for (const k of ["scoops", "liquid_oz"]) payload[k] = parseFloat(payload[k]);
     for (const k of ["taste", "texture", "mixability", "overall"]) payload[k] = parseInt(payload[k], 10);
-    if (!payload.whey.trim() || !payload.mixer.trim()) { $("formErr").textContent = "Whey type and mixer are required."; return; }
+    if (!payload.brand.trim() || !payload.whey.trim() || !payload.mixer.trim()) { $("formErr").textContent = "Brand, whey type and mixer are required."; return; }
 
     $("submit").disabled = true; $("formErr").textContent = "";
     try {
@@ -846,10 +865,10 @@
     renderAuth();
   });
 
-  ["fSearch", "fWhey", "fCategory", "fSort"].forEach((id) => $(id).addEventListener("input", renderCards));
-  load();
+  ["fSearch", "fBrand", "fWhey", "fCategory", "fSort"].forEach((id) => $(id).addEventListener("input", renderCards));
   loadMe();
-  loadAdmin();
+  // Load reviews first, then admin, so an admin error message is not overwritten.
+  load().then(loadAdmin);
 })();
 </script>
 </body>

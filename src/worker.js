@@ -217,7 +217,7 @@ function adminDenied(env) {
 
 async function listReviews(env) {
   const { results } = await env.DB.prepare(
-    `SELECT id, created_at, reviewer, whey, whey_key, mixer, mixer_key, category, extras,
+    `SELECT id, created_at, reviewer, brand, brand_key, whey, whey_key, mixer, mixer_key, category, extras,
             scoops, liquid_oz, taste, texture, mixability, overall, again, notes
        FROM reviews
       ORDER BY created_at DESC
@@ -233,6 +233,7 @@ async function createReview(request, env) {
   const body = await readJson(request);
   if (!body) return json({ error: "Request body must be JSON." }, 400);
 
+  const brand = cleanText(body.brand, 40);
   const whey = cleanText(body.whey, 40);
   const mixer = cleanText(body.mixer, 60);
   const category = CATEGORIES.includes(body.category) ? body.category : null;
@@ -247,6 +248,7 @@ async function createReview(request, env) {
   const again = body.again === true || body.again === 1 || body.again === "1" ? 1 : 0;
 
   const errors = [];
+  if (!brand) errors.push("Brand is required.");
   if (!whey) errors.push("Whey type is required.");
   if (!mixer) errors.push("Mixer is required.");
   if (!category) errors.push("Pick a category.");
@@ -267,13 +269,13 @@ async function createReview(request, env) {
 
   const row = await env.DB.prepare(
     `INSERT INTO reviews
-       (reviewer, account_id, whey, whey_key, mixer, mixer_key, category, extras, scoops, liquid_oz,
+       (reviewer, account_id, brand, brand_key, whey, whey_key, mixer, mixer_key, category, extras, scoops, liquid_oz,
         taste, texture, mixability, overall, again, notes, ip_hash)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
-     RETURNING id, created_at, reviewer, whey, whey_key, mixer, mixer_key, category, extras,
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+     RETURNING id, created_at, reviewer, brand, brand_key, whey, whey_key, mixer, mixer_key, category, extras,
                scoops, liquid_oz, taste, texture, mixability, overall, again, notes`
   ).bind(
-    account.username, account.id, whey, whey.toLowerCase(), mixer, mixer.toLowerCase(), category, extras,
+    account.username, account.id, brand, brand.toLowerCase(), whey, whey.toLowerCase(), mixer, mixer.toLowerCase(), category, extras,
     scoops, liquidOz, taste, texture, mixability, overall, again, notes, ipH
   ).first();
 

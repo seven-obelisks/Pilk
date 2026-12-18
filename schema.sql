@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   reviewer    TEXT    NOT NULL,
+  brand       TEXT    NOT NULL DEFAULT '',
+  brand_key   TEXT    NOT NULL DEFAULT '',
   whey        TEXT    NOT NULL,
   whey_key    TEXT    NOT NULL,
   mixer       TEXT    NOT NULL,
@@ -66,3 +68,4 @@ CREATE INDEX IF NOT EXISTS idx_reviews_created ON reviews (created_at);
 CREATE INDEX IF NOT EXISTS idx_reviews_combo ON reviews (whey_key, mixer_key);
 CREATE INDEX IF NOT EXISTS idx_reviews_ip ON reviews (ip_hash, created_at);
 CREATE INDEX IF NOT EXISTS idx_reviews_account ON reviews (account_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_brand ON reviews (brand_key);

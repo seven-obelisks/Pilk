@@ -152,6 +152,25 @@
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
   .err { color: var(--bad); font-size: 13px; min-height: 1em; margin: 0; }
+  .auth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .auth .who { font-size: 13px; color: var(--text-secondary); }
+  .auth .who b { color: var(--text-primary); }
+  .posting { margin: 0; font-size: 13px; color: var(--text-secondary); }
+  .posting b { color: var(--text-primary); }
+  .admin-panel { margin-bottom: 24px; }
+  .admin-panel form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .admin-panel .newcode {
+    font: 600 14px var(--mono); background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 12px; margin-bottom: 12px;
+  }
+  .admin-panel .newcode code { font-size: 18px; letter-spacing: 0.06em; color: var(--text-primary); user-select: all; }
+  .admin-panel .newcode .k { font: 12px var(--sans); color: var(--text-secondary); }
+  .admin-panel h3 { margin: 18px 0 8px; font: 700 14px var(--sans); }
+  .switch { font-size: 13px; color: var(--text-secondary); margin: 0; }
+  .switch button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+  .admin-panel td .btn { font-size: 12px; padding: 4px 8px; margin-right: 4px; }
+  .inactive { color: var(--text-secondary); text-decoration: line-through; }
+  form[hidden], [hidden] { display: none !important; }
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
   .status { font-size: 13px; color: var(--text-secondary); margin: 0 0 16px; }
@@ -173,7 +192,12 @@
       <h1>PILK</h1>
       <p class="expand"><b>P</b>owder <b>I</b>nto <b>L</b>iquid <b>K</b>nowledgebase</p>
     </div>
-    <button class="btn" id="openForm" type="button">+ Add a review</button>
+    <div class="auth">
+      <span class="who" id="who" hidden></span>
+      <button class="btn ghost" id="signOut" type="button" hidden>Sign out</button>
+      <button class="btn ghost" id="signIn" type="button">Sign in</button>
+      <button class="btn" id="openForm" type="button" hidden>+ Add a review</button>
+    </div>
   </header>
 
   <p class="status" id="status" role="status">Loading reviews…</p>
@@ -203,6 +227,33 @@
     </div>
   </section>
 
+  <section class="panel admin-panel" id="adminPanel" hidden>
+    <h2>Admin</h2>
+    <p class="hint">Only you see this. Codes are shown once and expire after 14 days.</p>
+    <div class="newcode" id="newCode" hidden></div>
+    <p class="err" id="adminErr" role="alert"></p>
+
+    <h3>Invites</h3>
+    <form id="addInvite">
+      <input name="note" maxlength="60" placeholder="Who is it for? (e.g. Emily)" required aria-label="Invite note">
+      <button class="btn" type="submit">Create invite</button>
+    </form>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>For</th><th>Type</th><th>Expires</th><th>Actions</th></tr></thead>
+        <tbody id="invites"></tbody>
+      </table>
+    </div>
+
+    <h3>Accounts</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Username</th><th class="num">Reviews</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="accounts"></tbody>
+      </table>
+    </div>
+  </section>
+
   <section>
     <div class="filters">
       <h2>Reviews</h2>
@@ -223,23 +274,19 @@
 <dialog id="dlg">
   <form class="review" id="form" novalidate>
     <h2>Review a whey combo</h2>
+    <p class="posting">Posting as <b id="postingAs"></b></p>
     <div class="row2">
-      <label class="f">Your name
-        <input name="reviewer" maxlength="40" required autocomplete="nickname">
-      </label>
       <label class="f">Whey type
         <input name="whey" maxlength="40" required placeholder="Vanilla" list="wheyList">
       </label>
-    </div>
-    <datalist id="wheyList"></datalist>
-    <div class="row2">
       <label class="f">Mixer
         <input name="mixer" maxlength="60" required placeholder="Diet Coke" list="mixerList">
       </label>
-      <label class="f">Category
-        <select name="category" required id="formCategory"></select>
-      </label>
     </div>
+    <datalist id="wheyList"></datalist>
+    <label class="f">Category
+      <select name="category" required id="formCategory"></select>
+    </label>
     <datalist id="mixerList"></datalist>
     <label class="f">Extras <span class="opt">(optional)</span>
       <input name="extras" maxlength="80" placeholder="ice, cinnamon">
@@ -262,7 +309,6 @@
     <label class="f">Notes <span class="opt">(optional)</span>
       <textarea name="notes" maxlength="1000" placeholder="Taste, texture, how it mixed"></textarea>
     </label>
-    <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <p class="err" id="formErr" role="alert"></p>
     <div class="actions">
       <button class="btn ghost" type="button" id="cancel">Cancel</button>
@@ -271,11 +317,54 @@
   </form>
 </dialog>
 
+<dialog id="loginDlg">
+  <form class="review" id="loginForm" novalidate>
+    <h2>Sign in</h2>
+    <label class="f">Username
+      <input name="username" maxlength="24" required autocomplete="username" autocapitalize="off" spellcheck="false">
+    </label>
+    <label class="f">Password
+      <input name="password" type="password" maxlength="200" required autocomplete="current-password">
+    </label>
+    <p class="err" id="loginErr" role="alert"></p>
+    <div class="actions">
+      <button class="btn ghost" type="button" data-close>Cancel</button>
+      <button class="btn" type="submit" id="loginSubmit">Sign in</button>
+    </div>
+    <p class="switch">Have an invite or reset code? <button type="button" id="toRegister">Use a code</button></p>
+  </form>
+
+  <form class="review" id="registerForm" novalidate hidden>
+    <h2>Use a code</h2>
+    <p class="posting">Invite code: choose a username and password to create your account.<br>Reset code: your username stays the same; choose a new password.<br>Passwords must be at least 10 characters.</p>
+    <label class="f">Code
+      <input name="code" maxlength="24" required placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    </label>
+    <label class="f">Username <span class="opt">(new accounts only)</span>
+      <input name="username" placeholder="3 to 24 letters, numbers, _ or -" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false">
+    </label>
+    <div class="row2">
+      <label class="f">Password
+        <input name="password" type="password" maxlength="200" required autocomplete="new-password">
+      </label>
+      <label class="f">Confirm password
+        <input name="confirm" type="password" maxlength="200" required autocomplete="new-password">
+      </label>
+    </div>
+    <p class="err" id="registerErr" role="alert"></p>
+    <div class="actions">
+      <button class="btn ghost" type="button" data-close>Cancel</button>
+      <button class="btn" type="submit" id="registerSubmit">Continue</button>
+    </div>
+    <p class="switch">Already have an account? <button type="button" id="toLogin">Sign in</button></p>
+  </form>
+</dialog>
+
 <script>
 (() => {
   const DEFAULT_CATEGORIES = ["Soda","Diet soda","Coffee","Tea","Juice","Dairy / plant milk","Energy drink","Sports drink","Alcohol","Other"];
   const DEFAULT_WHEY = ["Vanilla","Chocolate","Unflavored","Strawberry","Cookies and cream","Peanut butter","Salted caramel","Birthday cake"];
-  const state = { reviews: [], categories: DEFAULT_CATEGORIES, wheyTypes: DEFAULT_WHEY, admin: null };
+  const state = { reviews: [], categories: DEFAULT_CATEGORIES, wheyTypes: DEFAULT_WHEY, admin: null, user: null, invites: [], accounts: [] };
   const $ = (id) => document.getElementById(id);
 
   // Admin token: visit /?admin=YOURTOKEN once to store it in this browser.
@@ -502,6 +591,126 @@
     for (const c of state.categories) { f.append(el("option", { value: c, text: c })); fc.append(el("option", { value: c, text: c })); }
   }
 
+  function renderAuth() {
+    const u = state.user;
+    $("who").hidden = !u;
+    $("who").textContent = "";
+    if (u) $("who").append(document.createTextNode("Signed in as "), el("b", { text: u.name }));
+    $("signOut").hidden = !u;
+    $("openForm").hidden = !u;
+    $("signIn").hidden = !!u;
+    $("postingAs").textContent = u ? u.name : "";
+  }
+
+  async function loadMe() {
+    try {
+      const res = await fetch("/api/me", { headers: { accept: "application/json" } });
+      const data = await res.json();
+      state.user = data.user || null;
+    } catch { state.user = null; }
+    renderAuth();
+  }
+
+  async function adminFetch(path, opts = {}) {
+    const res = await fetch(path, {
+      ...opts,
+      headers: { "content-type": "application/json", Authorization: `Bearer ${state.admin}`, ...(opts.headers || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  function showNewCode(label, code) {
+    const box = $("newCode");
+    box.textContent = "";
+    box.append(
+      document.createTextNode(`${label}: `), el("code", { text: code }), el("br"),
+      el("span", { class: "k", text: "Copy it now and send it to them. It will not be shown again." })
+    );
+    box.hidden = false;
+  }
+
+  function fmtDate(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function smallBtn(text, onClick) {
+    const b = el("button", { class: "btn ghost", type: "button", text });
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function renderAdmin() {
+    const inv = $("invites");
+    inv.textContent = "";
+    if (!state.invites.length) inv.append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: "No open invites." })));
+    for (const i of state.invites) {
+      inv.append(el("tr", {},
+        el("td", { text: i.note }),
+        el("td", { text: i.purpose === "reset" ? "Password reset" : "New account" }),
+        el("td", { text: fmtDate(i.expires_at) }),
+        el("td", {}, smallBtn("Revoke", () => adminAction(`/api/admin/invites/${i.id}`, "DELETE", `Revoke the code for "${i.note}"?`)))
+      ));
+    }
+
+    const acc = $("accounts");
+    acc.textContent = "";
+    if (!state.accounts.length) acc.append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: "No accounts yet. Create an invite for yourself first." })));
+    for (const a of state.accounts) {
+      acc.append(el("tr", {},
+        el("td", { class: a.active ? "" : "inactive", text: a.username }),
+        el("td", { class: "num", text: String(a.review_count) }),
+        el("td", { text: a.active ? "Active" : "Deactivated" }),
+        el("td", {},
+          smallBtn("Reset password", () => adminAction(`/api/admin/accounts/${a.id}/reset`, "POST", `Make a password reset code for ${a.username}?`)),
+          a.active
+            ? smallBtn("Deactivate", () => adminAction(`/api/admin/accounts/${a.id}/deactivate`, "POST", `Deactivate ${a.username}? They are signed out and cannot post. Their reviews stay.`))
+            : smallBtn("Activate", () => adminAction(`/api/admin/accounts/${a.id}/activate`, "POST"))
+        )
+      ));
+    }
+  }
+
+  async function loadAdmin() {
+    if (!state.admin) return;
+    try {
+      const [inv, acc] = await Promise.all([adminFetch("/api/admin/invites"), adminFetch("/api/admin/accounts")]);
+      state.invites = inv.invites || [];
+      state.accounts = acc.accounts || [];
+      $("adminPanel").hidden = false;
+      renderAdmin();
+    } catch (e) {
+      $("status").textContent = "Admin token not accepted: " + e.message;
+      $("status").hidden = false;
+    }
+  }
+
+  async function adminAction(path, method, confirmText) {
+    if (confirmText && !confirm(confirmText)) return;
+    $("adminErr").textContent = "";
+    try {
+      const data = await adminFetch(path, { method });
+      if (data.code) showNewCode(data.note, data.code);
+      await loadAdmin();
+    } catch (e) { $("adminErr").textContent = e.message; }
+  }
+
+  $("addInvite").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = e.target.note;
+    const note = input.value.trim();
+    if (!note) return;
+    $("adminErr").textContent = "";
+    try {
+      const data = await adminFetch("/api/admin/invites", { method: "POST", body: JSON.stringify({ note }) });
+      showNewCode(`Invite for ${data.note}`, data.code);
+      input.value = "";
+      await loadAdmin();
+    } catch (err) { $("adminErr").textContent = err.message; }
+  });
+
   async function load() {
     try {
       const res = await fetch("/api/reviews", { headers: { accept: "application/json" } });
@@ -535,7 +744,6 @@
   });
   $("openForm").addEventListener("click", () => {
     $("formErr").textContent = "";
-    try { const n = localStorage.getItem("pilk_name"); if (n && !form.reviewer.value) form.reviewer.value = n; } catch {}
     dlg.showModal();
   });
   $("cancel").addEventListener("click", () => dlg.close());
@@ -547,18 +755,16 @@
     payload.again = form.again.checked;
     for (const k of ["scoops", "liquid_oz"]) payload[k] = parseFloat(payload[k]);
     for (const k of ["taste", "texture", "mixability", "overall"]) payload[k] = parseInt(payload[k], 10);
-    if (!payload.reviewer.trim() || !payload.whey.trim() || !payload.mixer.trim()) { $("formErr").textContent = "Name, whey type and mixer are required."; return; }
+    if (!payload.whey.trim() || !payload.mixer.trim()) { $("formErr").textContent = "Whey type and mixer are required."; return; }
 
     $("submit").disabled = true; $("formErr").textContent = "";
     try {
       const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { state.user = null; renderAuth(); }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       if (data.review) state.reviews.unshift(data.review);
-      try { localStorage.setItem("pilk_name", payload.reviewer.trim()); } catch {}
-      const keepName = payload.reviewer;
       form.reset();
-      form.reviewer.value = keepName;
       form.querySelectorAll("input[type=range]").forEach((inp) => { inp.parentElement.querySelector("output").textContent = inp.value; });
       dlg.close();
       renderAll();
@@ -569,8 +775,81 @@
     }
   });
 
+  // Sign in / out
+  const loginDlg = $("loginDlg"), loginForm = $("loginForm"), registerForm = $("registerForm");
+  function showMode(mode) {
+    loginForm.hidden = mode !== "login";
+    registerForm.hidden = mode !== "register";
+    $("loginErr").textContent = ""; $("registerErr").textContent = "";
+  }
+  $("signIn").addEventListener("click", () => { showMode("login"); loginDlg.showModal(); });
+  $("toRegister").addEventListener("click", () => showMode("register"));
+  $("toLogin").addEventListener("click", () => showMode("login"));
+  loginDlg.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => loginDlg.close()));
+
+  async function postJson(path, body) {
+    const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  function signedIn(user) {
+    state.user = user;
+    renderAuth();
+    loginForm.reset();
+    registerForm.reset();
+    loginDlg.close();
+  }
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = loginForm.username.value.trim();
+    const password = loginForm.password.value;
+    if (!username || !password) { $("loginErr").textContent = "Enter your username and password."; return; }
+    $("loginSubmit").disabled = true; $("loginErr").textContent = "";
+    try {
+      const data = await postJson("/api/login", { username, password });
+      signedIn(data.user);
+    } catch (err) {
+      $("loginErr").textContent = err.message;
+    } finally {
+      $("loginSubmit").disabled = false;
+    }
+  });
+
+  registerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = registerForm.code.value.trim();
+    const username = registerForm.username.value.trim();
+    const password = registerForm.password.value;
+    if (!code) { $("registerErr").textContent = "Enter your code."; return; }
+    if (password.length < 10) { $("registerErr").textContent = "Password must be at least 10 characters."; return; }
+    if (password !== registerForm.confirm.value) { $("registerErr").textContent = "Passwords do not match."; return; }
+    $("registerSubmit").disabled = true; $("registerErr").textContent = "";
+    try {
+      const data = await postJson("/api/register", { code, username, password });
+      signedIn(data.user);
+      if (data.reset) $("status").textContent = "Password updated. You are signed in.";
+      else $("status").textContent = `Account created. Welcome, ${data.user.name}.`;
+      $("status").hidden = false;
+    } catch (err) {
+      $("registerErr").textContent = err.message;
+    } finally {
+      $("registerSubmit").disabled = false;
+    }
+  });
+
+  $("signOut").addEventListener("click", async () => {
+    await fetch("/api/logout", { method: "POST" }).catch(() => {});
+    state.user = null;
+    renderAuth();
+  });
+
   ["fSearch", "fWhey", "fCategory", "fSort"].forEach((id) => $(id).addEventListener("input", renderCards));
   load();
+  loadMe();
+  loadAdmin();
 })();
 </script>
 </body>

@@ -1,9 +1,12 @@
 name = "pilk"
-pages_build_output_dir = "public"
+main = "src/worker.js"
 compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "pilk"
-# Replace with the ID printed by: wrangler d1 create pilk
 database_id = "f16bee5a-af4d-41ad-ab40-dd9ca5c23f5d"

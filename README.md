@@ -1,6 +1,6 @@
 # PILK: Powder Into Liquid Knowledgebase
 
-Review site for whey protein combos (any whey type, any mixer). Anyone can read reviews. Only people with an account can post, and accounts require an invite code from the admin.
+Review site for protein powder combos (any brand, any flavor, whey or vegan, any mixer). Anyone can read reviews. Only people with an account can post, and accounts require an invite code from the admin.
 
 Runs as a Cloudflare Worker with static assets and a D1 database. Deploys automatically from GitHub (`seven-obelisks/Pilk`). Target URL: `https://pilk.jamesrcole.org`.
 
@@ -13,7 +13,8 @@ Pilk/
 ├── schema.sql                     Full schema for a NEW database
 ├── migrations/
 │   ├── 0003_accounts.sql          Adds accounts to an EXISTING database
-│   └── 0004_brand.sql             Adds powder brand to reviews
+│   ├── 0004_brand.sql             Adds powder brand to reviews
+│   └── 0005_vegan.sql             Adds vegan flag and review editing
 ├── public/index.html              Dashboard, reviews, sign-in, admin panel
 └── src/worker.js                  API: reviews, accounts, admin
 ```
@@ -25,6 +26,8 @@ Pilk/
 * Creating an account: Sign in > Use a code. Enter the invite code, pick a username and a password (10+ characters). The code then stops working.
 * Signing in: username and password, on any device. A sign-in lasts 90 days or until Sign out.
 * Reviews are posted under the username.
+* Ratings go from 1 to 10 in steps of 0.5.
+* A signed-in user can edit their own reviews (Edit button on the card). Edited reviews show "(edited)". Reviews posted before accounts existed have no owner and cannot be edited, only deleted by the admin.
 * Forgotten password: the admin creates a reset code for that account. The user enters it under Use a code and picks a new password. This signs them out everywhere else.
 * Invite and reset codes expire after 14 days.
 
@@ -86,9 +89,10 @@ Open `http://localhost:8787/?admin=testadmin`. Local mode uses a separate local 
 ## Tuning (in `src/worker.js`)
 
 * `CATEGORIES`: mixer categories shown in the form and filter.
-* `WHEY_TYPES`: suggested whey types. Users can type others.
+* `WHEY_TYPES`: suggested protein flavors. Users can type others.
 * `RATE_LIMIT_COUNT`, `RATE_LIMIT_MINUTES`: posting rate limit.
 * `LOGIN_FAIL_LIMIT`, `LOGIN_FAIL_MINUTES`: sign-in lockout.
 * `INVITE_DAYS`, `SESSION_DAYS`, `PASSWORD_MIN`: code expiry, sign-in length, password length.
-* Brand is required on new reviews. Rankings combine brands: a combo is a whey type plus a mixer. Each review shows its brand, and the list can be filtered by brand. Reviews from before brands were added show "Unknown brand".
-* A combo is a whey type plus a mixer, matched case insensitive, shown with the first-submitted spelling.
+* Brand is required on new reviews. Rankings combine brands: a combo is a protein flavor plus a mixer. Each review shows its brand, and the list can be filtered by brand. Reviews from before brands were added show "Unknown brand".
+* Vegan is an optional checkbox on each review. The review list can be filtered to vegan only or not vegan only. Reviews from before this was added count as not vegan.
+* A combo is a protein flavor plus a mixer, matched case insensitive, shown with the first-submitted spelling.

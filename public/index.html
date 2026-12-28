@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PILK: Powder Into Liquid Knowledgebase</title>
-<meta name="description" content="Reviews of whey protein mixed into drinks.">
+<meta name="description" content="Reviews of protein powder mixed into drinks.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='8' y='4' width='16' height='26' rx='3' fill='%23efefef' stroke='%23efefef' stroke-width='2'/><rect x='8' y='14' width='16' height='16' rx='3' fill='%23338ced'/></svg>">
 <style>
   :root {
@@ -115,6 +115,11 @@
   .card .head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
   .card .combo { font: 700 16px var(--sans); }
   .card .brand { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+  .card .brand .vegan {
+    margin-left: 8px; padding: 1px 6px; border: 1px solid var(--good); border-radius: 4px;
+    color: var(--good); font-size: 11px; letter-spacing: 0.04em;
+  }
+  .check .opt { color: var(--text-secondary); font-size: 13px; }
   .card .combo .plus { color: var(--text-secondary); font-weight: 400; }
   .card .meta { font-size: 12px; color: var(--text-secondary); }
   .score {
@@ -205,7 +210,7 @@
 
   <section class="tiles" aria-label="Summary">
     <div class="tile"><div class="label">Reviews</div><div class="value" id="tReviews">0</div><div class="sub" id="tReviewers">&nbsp;</div></div>
-    <div class="tile"><div class="label">Combos tried</div><div class="value" id="tCombos">0</div><div class="sub">whey and mixer pairs</div></div>
+    <div class="tile"><div class="label">Combos tried</div><div class="value" id="tCombos">0</div><div class="sub">flavor and mixer pairs</div></div>
     <div class="tile"><div class="label">Avg overall</div><div class="value" id="tAvg">n/a</div><div class="sub" id="tAgain">&nbsp;</div></div>
     <div class="tile"><div class="label">Top combo</div><div class="value small" id="tTop">n/a</div><div class="sub" id="tTopSub">&nbsp;</div></div>
   </section>
@@ -213,7 +218,7 @@
   <section class="grid2">
     <div class="panel">
       <h2>Top combos by average overall score</h2>
-      <p class="hint">Top 10 whey and mixer pairs, scored 1 to 10. Hover a bar for detail.</p>
+      <p class="hint">Top 10 flavor and mixer pairs, scored 1 to 10. Hover a bar for detail.</p>
       <div class="chart" id="chart"></div>
     </div>
     <div class="panel">
@@ -221,7 +226,7 @@
       <p class="hint">Every combo, ranked. Ties broken by review count.</p>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>#</th><th>Whey</th><th>Mixer</th><th class="num">Avg</th><th class="num">Reviews</th><th class="num">Again</th></tr></thead>
+          <thead><tr><th>#</th><th>Flavor</th><th>Mixer</th><th class="num">Avg</th><th class="num">Reviews</th><th class="num">Again</th></tr></thead>
           <tbody id="board"></tbody>
         </table>
       </div>
@@ -258,9 +263,10 @@
   <section>
     <div class="filters">
       <h2>Reviews</h2>
-      <input type="search" id="fSearch" placeholder="Search brand, whey, mixer, notes, name" aria-label="Search reviews">
+      <input type="search" id="fSearch" placeholder="Search brand, flavor, mixer, notes, name" aria-label="Search reviews">
       <select id="fBrand" aria-label="Filter by brand"><option value="">All brands</option></select>
-      <select id="fWhey" aria-label="Filter by whey type"><option value="">All whey types</option></select>
+      <select id="fWhey" aria-label="Filter by protein flavor"><option value="">All flavors</option></select>
+      <select id="fVegan" aria-label="Filter by vegan"><option value="">Vegan and non-vegan</option><option value="1">Vegan only</option><option value="0">Not vegan only</option></select>
       <select id="fCategory" aria-label="Filter by category"><option value="">All categories</option></select>
       <select id="fSort" aria-label="Sort reviews">
         <option value="new">Newest</option>
@@ -275,13 +281,13 @@
 
 <dialog id="dlg">
   <form class="review" id="form" novalidate>
-    <h2>Review a whey combo</h2>
+    <h2 id="formTitle">Review a protein combo</h2>
     <p class="posting">Posting as <b id="postingAs"></b></p>
     <div class="row2">
       <label class="f">Brand
         <input name="brand" maxlength="40" required placeholder="Brand name" list="brandList">
       </label>
-      <label class="f">Whey type
+      <label class="f">Protein flavor
         <input name="whey" maxlength="40" required placeholder="Vanilla" list="wheyList">
       </label>
     </div>
@@ -300,7 +306,7 @@
       <input name="extras" maxlength="80" placeholder="ice, cinnamon">
     </label>
     <div class="row2">
-      <label class="f">Scoops of whey
+      <label class="f">Scoops of protein
         <input name="scoops" type="number" min="0.25" max="6" step="0.25" value="1" required>
       </label>
       <label class="f">Liquid (oz)
@@ -308,11 +314,12 @@
       </label>
     </div>
     <div class="sliders">
-      <div class="slider"><div class="top"><span>Taste</span><output>5</output></div><input type="range" name="taste" min="1" max="10" value="5"></div>
-      <div class="slider"><div class="top"><span>Texture</span><output>5</output></div><input type="range" name="texture" min="1" max="10" value="5"></div>
-      <div class="slider"><div class="top"><span>Mixability</span><output>5</output></div><input type="range" name="mixability" min="1" max="10" value="5"></div>
-      <div class="slider"><div class="top"><span>Overall</span><output>5</output></div><input type="range" name="overall" min="1" max="10" value="5"></div>
+      <div class="slider"><div class="top"><span>Taste</span><output>5</output></div><input type="range" name="taste" min="1" max="10" step="0.5" value="5"></div>
+      <div class="slider"><div class="top"><span>Texture</span><output>5</output></div><input type="range" name="texture" min="1" max="10" step="0.5" value="5"></div>
+      <div class="slider"><div class="top"><span>Mixability</span><output>5</output></div><input type="range" name="mixability" min="1" max="10" step="0.5" value="5"></div>
+      <div class="slider"><div class="top"><span>Overall</span><output>5</output></div><input type="range" name="overall" min="1" max="10" step="0.5" value="5"></div>
     </div>
+    <label class="check"><input type="checkbox" name="vegan"> This protein is vegan <span class="opt">(optional)</span></label>
     <label class="check"><input type="checkbox" name="again"> I would drink this again</label>
     <label class="f">Notes <span class="opt">(optional)</span>
       <textarea name="notes" maxlength="1000" placeholder="Taste, texture, how it mixed"></textarea>
@@ -399,7 +406,7 @@
   const wheyOf = (r) => r.whey || "Vanilla";
   const brandOf = (r) => r.brand || "Unknown brand";
   const brandKeyOf = (r) => (r.brand_key || (r.brand || "").toLowerCase()) || "_unknown";
-  const comboLabel = (whey, mixer) => `${whey} whey + ${mixer}`;
+  const comboLabel = (whey, mixer) => `${whey} protein + ${mixer}`;
 
   function groupByMixer(reviews) {
     const map = new Map();
@@ -536,11 +543,13 @@
     const cat = $("fCategory").value;
     const whey = $("fWhey").value;
     const brand = $("fBrand").value;
+    const vegan = $("fVegan").value;
     const sort = $("fSort").value;
     let list = state.reviews.filter((r) =>
       (!cat || r.category === cat) &&
       (!whey || wheyOf(r).toLowerCase() === whey) &&
       (!brand || brandKeyOf(r) === brand) &&
+      (vegan === "" || String(r.vegan ? 1 : 0) === vegan) &&
       (!q || [brandOf(r), wheyOf(r), r.mixer, r.notes, r.reviewer, r.extras].join(" ").toLowerCase().includes(q))
     );
     if (sort === "high") list = list.slice().sort((a, b) => b.overall - a.overall || b.created_at.localeCompare(a.created_at));
@@ -552,19 +561,24 @@
 
     for (const r of list) {
       const date = new Date(r.created_at.endsWith("Z") ? r.created_at : r.created_at + "Z");
-      const combo = el("div", { class: "combo" }, document.createTextNode(wheyOf(r) + " whey "), el("span", { class: "plus", text: "+" }), document.createTextNode(" " + r.mixer));
+      const combo = el("div", { class: "combo" }, document.createTextNode(wheyOf(r) + " protein "), el("span", { class: "plus", text: "+" }), document.createTextNode(" " + r.mixer));
       const metaBits = [r.category, `${r.scoops} scoop${r.scoops === 1 ? "" : "s"} in ${r.liquid_oz} oz`];
       if (r.extras) metaBits.push("with " + r.extras);
       const card = el("article", { class: "card" },
         el("div", { class: "head" },
-          el("div", {}, el("div", { class: "brand", text: brandOf(r) }), combo, el("div", { class: "meta", text: metaBits.join(" · ") })),
+          el("div", {}, el("div", { class: "brand" }, document.createTextNode(brandOf(r)), r.vegan ? el("span", { class: "vegan", text: "Vegan" }) : null), combo, el("div", { class: "meta", text: metaBits.join(" · ") })),
           el("div", { class: "score", "aria-label": `Overall ${r.overall} out of 10` }, document.createTextNode(String(r.overall)), el("small", { text: "/10" }))
         ),
         el("div", { class: "subs" }, meter("Taste", r.taste), meter("Texture", r.texture), meter("Mix", r.mixability)),
         r.notes ? el("div", { class: "notes", text: r.notes }) : null,
         el("div", { class: "again " + (r.again ? "yes" : "no"), text: r.again ? "✓ Would drink again" : "✗ Would not drink again" }),
-        el("div", { class: "meta", text: `${r.reviewer} · ${isNaN(date) ? "" : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}` })
+        el("div", { class: "meta", text: `${r.reviewer} · ${isNaN(date) ? "" : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}${r.updated_at ? " (edited)" : ""}` })
       );
+      if (r.mine && state.user) {
+        const edit = el("button", { class: "btn ghost del", type: "button", text: "Edit" });
+        edit.addEventListener("click", () => openEdit(r));
+        card.append(edit);
+      }
       if (state.admin) {
         const del = el("button", { class: "btn ghost del", type: "button", text: "Delete" });
         del.addEventListener("click", () => deleteReview(r.id));
@@ -757,14 +771,52 @@
 
   // Form
   const dlg = $("dlg"), form = $("form");
-  form.querySelectorAll("input[type=range]").forEach((inp) => {
-    const out = inp.parentElement.querySelector("output");
-    inp.addEventListener("input", () => { out.textContent = inp.value; });
+  let editingId = null;
+  const syncOutputs = () => form.querySelectorAll("input[type=range]").forEach((inp) => {
+    inp.parentElement.querySelector("output").textContent = inp.value;
   });
-  $("openForm").addEventListener("click", () => {
+  form.querySelectorAll("input[type=range]").forEach((inp) => inp.addEventListener("input", syncOutputs));
+
+  function setFormMode(review) {
+    editingId = review ? review.id : null;
+    $("formTitle").textContent = review ? "Edit your review" : "Review a protein combo";
+    $("submit").textContent = review ? "Save changes" : "Submit review";
     $("formErr").textContent = "";
+  }
+
+  $("openForm").addEventListener("click", () => {
+    if (editingId !== null) { form.reset(); syncOutputs(); }
+    setFormMode(null);
     dlg.showModal();
   });
+
+  function openEdit(r) {
+    form.reset();
+    form.brand.value = r.brand || "";
+    form.whey.value = r.whey || "";
+    form.mixer.value = r.mixer || "";
+    form.category.value = r.category;
+    form.extras.value = r.extras || "";
+    form.scoops.value = r.scoops;
+    form.liquid_oz.value = r.liquid_oz;
+    for (const k of ["taste", "texture", "mixability", "overall"]) form[k].value = r[k];
+    form.vegan.checked = !!r.vegan;
+    form.again.checked = !!r.again;
+    form.notes.value = r.notes || "";
+    syncOutputs();
+    setFormMode(r);
+    dlg.showModal();
+  }
+
+  async function refreshReviews() {
+    try {
+      const res = await fetch("/api/reviews", { headers: { accept: "application/json" } });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.reviews = data.reviews || [];
+      renderAll();
+    } catch {}
+  }
   $("cancel").addEventListener("click", () => dlg.close());
 
   form.addEventListener("submit", async (e) => {
@@ -772,19 +824,29 @@
     const fd = new FormData(form);
     const payload = Object.fromEntries(fd.entries());
     payload.again = form.again.checked;
+    payload.vegan = form.vegan.checked;
     for (const k of ["scoops", "liquid_oz"]) payload[k] = parseFloat(payload[k]);
-    for (const k of ["taste", "texture", "mixability", "overall"]) payload[k] = parseInt(payload[k], 10);
-    if (!payload.brand.trim() || !payload.whey.trim() || !payload.mixer.trim()) { $("formErr").textContent = "Brand, whey type and mixer are required."; return; }
+    for (const k of ["taste", "texture", "mixability", "overall"]) payload[k] = parseFloat(payload[k]);
+    if (!payload.brand.trim() || !payload.whey.trim() || !payload.mixer.trim()) { $("formErr").textContent = "Brand, protein flavor and mixer are required."; return; }
 
     $("submit").disabled = true; $("formErr").textContent = "";
     try {
-      const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const editing = editingId !== null;
+      const res = await fetch(editing ? `/api/reviews/${editingId}` : "/api/reviews", {
+        method: editing ? "PUT" : "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) { state.user = null; renderAuth(); }
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      if (data.review) state.reviews.unshift(data.review);
+      if (data.review) {
+        const i = state.reviews.findIndex((x) => x.id === data.review.id);
+        if (i >= 0) state.reviews[i] = data.review; else state.reviews.unshift(data.review);
+      }
       form.reset();
-      form.querySelectorAll("input[type=range]").forEach((inp) => { inp.parentElement.querySelector("output").textContent = inp.value; });
+      syncOutputs();
+      setFormMode(null);
       dlg.close();
       renderAll();
     } catch (err) {
@@ -819,6 +881,7 @@
     loginForm.reset();
     registerForm.reset();
     loginDlg.close();
+    refreshReviews();
   }
 
   loginForm.addEventListener("submit", async (e) => {
@@ -863,9 +926,10 @@
     await fetch("/api/logout", { method: "POST" }).catch(() => {});
     state.user = null;
     renderAuth();
+    renderCards();
   });
 
-  ["fSearch", "fBrand", "fWhey", "fCategory", "fSort"].forEach((id) => $(id).addEventListener("input", renderCards));
+  ["fSearch", "fBrand", "fWhey", "fVegan", "fCategory", "fSort"].forEach((id) => $(id).addEventListener("input", renderCards));
   loadMe();
   // Load reviews first, then admin, so an admin error message is not overwritten.
   load().then(loadAdmin);

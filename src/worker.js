@@ -24,7 +24,8 @@ const CATEGORIES = [
   "Other",
 ];
 
-// Suggested whey types. Users can also type their own.
+// Suggested protein flavors. Users can also type their own.
+// (Stored in the "whey" column for compatibility with existing data.)
 const WHEY_TYPES = [
   "Vanilla",
   "Chocolate",
@@ -72,12 +73,6 @@ function cleanText(value, maxLen) {
 function cleanNotes(value, maxLen) {
   if (typeof value !== "string") return "";
   return value.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim().slice(0, maxLen);
-}
-
-function intInRange(value, min, max) {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < min || n > max) return null;
-  return n;
 }
 
 function numInRange(value, min, max) {
@@ -215,15 +210,60 @@ function adminDenied(env) {
 
 // ---------- public: reviews ----------
 
-async function listReviews(env) {
+const REVIEW_COLUMNS = `id, created_at, updated_at, reviewer, brand, brand_key, vegan, whey, whey_key, mixer, mixer_key,
+  category, extras, scoops, liquid_oz, taste, texture, mixability, overall, again, notes`;
+
+async function listReviews(request, env) {
+  const account = await currentAccount(request, env);
   const { results } = await env.DB.prepare(
-    `SELECT id, created_at, reviewer, brand, brand_key, whey, whey_key, mixer, mixer_key, category, extras,
-            scoops, liquid_oz, taste, texture, mixability, overall, again, notes
+    `SELECT ${REVIEW_COLUMNS}, (account_id IS NOT NULL AND account_id = ?1) AS mine
        FROM reviews
       ORDER BY created_at DESC
       LIMIT 1000`
-  ).all();
+  ).bind(account ? account.id : -1).all();
   return json({ reviews: results, categories: CATEGORIES, wheyTypes: WHEY_TYPES });
+}
+
+// Ratings run 1 to 10 in steps of 0.5.
+function ratingValue(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 1 || n > 10 || !Number.isInteger(n * 2)) return null;
+  return n;
+}
+
+// Validates a review body. Returns { fields } or { error }.
+function parseReview(body) {
+  const f = {
+    brand: cleanText(body.brand, 40),
+    whey: cleanText(body.whey, 40),
+    mixer: cleanText(body.mixer, 60),
+    category: CATEGORIES.includes(body.category) ? body.category : null,
+    extras: cleanText(body.extras, 80),
+    notes: cleanNotes(body.notes, 1000),
+    scoops: numInRange(body.scoops, 0.25, 6),
+    liquid_oz: numInRange(body.liquid_oz, 1, 64),
+    taste: ratingValue(body.taste),
+    texture: ratingValue(body.texture),
+    mixability: ratingValue(body.mixability),
+    overall: ratingValue(body.overall),
+    again: body.again === true || body.again === 1 || body.again === "1" ? 1 : 0,
+    vegan: body.vegan === true || body.vegan === 1 || body.vegan === "1" ? 1 : 0,
+  };
+  const errors = [];
+  if (!f.brand) errors.push("Brand is required.");
+  if (!f.whey) errors.push("Protein flavor is required.");
+  if (!f.mixer) errors.push("Mixer is required.");
+  if (!f.category) errors.push("Pick a category.");
+  if (f.scoops === null) errors.push("Scoops must be between 0.25 and 6.");
+  if (f.liquid_oz === null) errors.push("Liquid must be between 1 and 64 oz.");
+  if (f.taste === null || f.texture === null || f.mixability === null || f.overall === null) {
+    errors.push("Ratings must be from 1 to 10 in steps of 0.5.");
+  }
+  if (errors.length) return { error: errors.join(" ") };
+  f.brand_key = f.brand.toLowerCase();
+  f.whey_key = f.whey.toLowerCase();
+  f.mixer_key = f.mixer.toLowerCase();
+  return { fields: f };
 }
 
 async function createReview(request, env) {
@@ -232,32 +272,9 @@ async function createReview(request, env) {
 
   const body = await readJson(request);
   if (!body) return json({ error: "Request body must be JSON." }, 400);
-
-  const brand = cleanText(body.brand, 40);
-  const whey = cleanText(body.whey, 40);
-  const mixer = cleanText(body.mixer, 60);
-  const category = CATEGORIES.includes(body.category) ? body.category : null;
-  const extras = cleanText(body.extras, 80);
-  const notes = cleanNotes(body.notes, 1000);
-  const scoops = numInRange(body.scoops, 0.25, 6);
-  const liquidOz = numInRange(body.liquid_oz, 1, 64);
-  const taste = intInRange(body.taste, 1, 10);
-  const texture = intInRange(body.texture, 1, 10);
-  const mixability = intInRange(body.mixability, 1, 10);
-  const overall = intInRange(body.overall, 1, 10);
-  const again = body.again === true || body.again === 1 || body.again === "1" ? 1 : 0;
-
-  const errors = [];
-  if (!brand) errors.push("Brand is required.");
-  if (!whey) errors.push("Whey type is required.");
-  if (!mixer) errors.push("Mixer is required.");
-  if (!category) errors.push("Pick a category.");
-  if (scoops === null) errors.push("Scoops must be between 0.25 and 6.");
-  if (liquidOz === null) errors.push("Liquid must be between 1 and 64 oz.");
-  if (taste === null || texture === null || mixability === null || overall === null) {
-    errors.push("All ratings must be whole numbers from 1 to 10.");
-  }
-  if (errors.length) return json({ error: errors.join(" ") }, 400);
+  const parsed = parseReview(body);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const f = parsed.fields;
 
   const ipH = await ipHash(request, env);
   const recent = await env.DB.prepare(
@@ -269,17 +286,47 @@ async function createReview(request, env) {
 
   const row = await env.DB.prepare(
     `INSERT INTO reviews
-       (reviewer, account_id, brand, brand_key, whey, whey_key, mixer, mixer_key, category, extras, scoops, liquid_oz,
+       (reviewer, account_id, brand, brand_key, vegan, whey, whey_key, mixer, mixer_key, category, extras, scoops, liquid_oz,
         taste, texture, mixability, overall, again, notes, ip_hash)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
-     RETURNING id, created_at, reviewer, brand, brand_key, whey, whey_key, mixer, mixer_key, category, extras,
-               scoops, liquid_oz, taste, texture, mixability, overall, again, notes`
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+     RETURNING ${REVIEW_COLUMNS}, 1 AS mine`
   ).bind(
-    account.username, account.id, brand, brand.toLowerCase(), whey, whey.toLowerCase(), mixer, mixer.toLowerCase(), category, extras,
-    scoops, liquidOz, taste, texture, mixability, overall, again, notes, ipH
+    account.username, account.id, f.brand, f.brand_key, f.vegan, f.whey, f.whey_key, f.mixer, f.mixer_key,
+    f.category, f.extras, f.scoops, f.liquid_oz, f.taste, f.texture, f.mixability, f.overall, f.again, f.notes, ipH
   ).first();
 
   return json({ ok: true, review: row }, 201);
+}
+
+// Only the account that posted a review can edit it.
+async function updateReview(request, env, id) {
+  const account = await currentAccount(request, env);
+  if (!account) return json({ error: "Sign in to edit your review." }, 401);
+
+  const existing = await env.DB.prepare("SELECT id, account_id FROM reviews WHERE id = ?1").bind(Number(id)).first();
+  if (!existing) return json({ error: "Not found." }, 404);
+  if (existing.account_id !== account.id) return json({ error: "You can only edit your own reviews." }, 403);
+
+  const body = await readJson(request);
+  if (!body) return json({ error: "Request body must be JSON." }, 400);
+  const parsed = parseReview(body);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const f = parsed.fields;
+
+  const row = await env.DB.prepare(
+    `UPDATE reviews SET
+        brand = ?1, brand_key = ?2, vegan = ?3, whey = ?4, whey_key = ?5, mixer = ?6, mixer_key = ?7,
+        category = ?8, extras = ?9, scoops = ?10, liquid_oz = ?11, taste = ?12, texture = ?13,
+        mixability = ?14, overall = ?15, again = ?16, notes = ?17, updated_at = ${sqlNow()}
+      WHERE id = ?18 AND account_id = ?19
+      RETURNING ${REVIEW_COLUMNS}, 1 AS mine`
+  ).bind(
+    f.brand, f.brand_key, f.vegan, f.whey, f.whey_key, f.mixer, f.mixer_key, f.category, f.extras,
+    f.scoops, f.liquid_oz, f.taste, f.texture, f.mixability, f.overall, f.again, f.notes,
+    existing.id, account.id
+  ).first();
+
+  return json({ ok: true, review: row });
 }
 
 // ---------- accounts: me, register, login, logout ----------
@@ -482,11 +529,15 @@ export default {
 
     try {
       if (path === "/api/reviews") {
-        if (method === "GET") return await listReviews(env);
+        if (method === "GET") return await listReviews(request, env);
         if (method === "POST") return await createReview(request, env);
         return json({ error: "Method not allowed." }, 405);
       }
-      if ((m = path.match(/^\/api\/reviews\/(\d+)$/)) && method === "DELETE") return await deleteReview(request, env, m[1]);
+      if ((m = path.match(/^\/api\/reviews\/(\d+)$/))) {
+        if (method === "DELETE") return await deleteReview(request, env, m[1]);
+        if (method === "PUT") return await updateReview(request, env, m[1]);
+        return json({ error: "Method not allowed." }, 405);
+      }
 
       if (path === "/api/me" && method === "GET") return await me(request, env);
       if (path === "/api/register" && method === "POST") return await register(request, env);
